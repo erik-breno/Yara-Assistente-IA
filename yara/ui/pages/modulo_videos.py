@@ -41,6 +41,8 @@ def limpar_cache_videos() -> None:
 
 
 def _responder_duvida(video: Video, pergunta: str) -> None:
+    if not ctx.pode_perguntar():
+        return
     item = resposta_pronta(pergunta)
     if item:  # emergência ou saúde com texto conferido: nem a IA da nuvem reescreve
         resposta = f"{item['texto']}\n\n📚 Fonte: {item['fonte']}"

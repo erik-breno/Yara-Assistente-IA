@@ -31,6 +31,13 @@ LLM_OFFLINE_PADRAO = "qwen2.5:1.5b"
 MODULOS_VIDEO = ("saude", "ambiental", "cultura")
 
 
+def _ler_inteiro(nome: str, padrao: int) -> int:
+    try:
+        return max(1, int(_ler_segredo(nome) or padrao))
+    except ValueError:
+        return padrao
+
+
 def _ler_segredo(nome: str, padrao: str = "") -> str:
     valor = os.getenv(nome)
     if valor:
@@ -69,6 +76,9 @@ class Settings:
     videos_dir: Path = field(default=Path.home() / ".yara" / "videos")
 
     professor_senha_hash: str = ""  # login no modo local (sem Supabase)
+    # Perguntas por hora vindas do mesmo endereço (só online; protege a cota da Groq).
+    # Uma escola inteira pode sair pelo mesmo IP: por isso o padrão é folgado.
+    limite_perguntas_hora: int = 300
     local_data_dir: Path = field(default=DATA_DIR / "local")
 
     @property
@@ -108,4 +118,5 @@ def get_settings() -> Settings:
         gemini_api_key=_ler_segredo("GEMINI_API_KEY"),
         professor_senha_hash=_ler_segredo("PROFESSOR_SENHA_HASH"),
         local_data_dir=Path(pasta_local) if pasta_local else DATA_DIR / "local",
+        limite_perguntas_hora=_ler_inteiro("YARA_LIMITE_PERGUNTAS_HORA", 300),
     )

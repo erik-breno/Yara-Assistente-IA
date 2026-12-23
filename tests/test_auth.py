@@ -42,3 +42,15 @@ def test_login_sem_configuracao_avisa():
     assert not login_configurado(settings)
     with pytest.raises(AuthError):
         autenticar(settings, "", "qualquer")
+
+
+def test_hash_novo_usa_custo_maior_e_antigo_continua_valendo():
+    import base64
+    import hashlib
+
+    assert gerar_hash_senha("abc12345").split("$")[1:4] == ["16384", "8", "5"]
+    # hash gerado pela versão anterior (p=1)
+    sal = b"0123456789abcdef"
+    chave = hashlib.scrypt(b"senha-antiga", salt=sal, n=2**14, r=8, p=1, dklen=32)
+    antigo = f"scrypt$16384$8$1${base64.b64encode(sal).decode()}${base64.b64encode(chave).decode()}"
+    assert verificar_senha("senha-antiga", antigo) and not verificar_senha("outra", antigo)

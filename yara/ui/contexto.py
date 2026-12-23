@@ -7,6 +7,7 @@ import base64
 import streamlit as st
 
 from yara.config import ASSETS_DIR, MODULOS_VIDEO, Settings, get_settings
+from yara.limites import ControleLogin, JanelaDeTempo, tempo_por_extenso
 from yara.offline.motores import OllamaCliente, VozOffline
 from yara.offline.respostas import trechos_dos_videos
 from yara.services import tts
@@ -89,6 +90,44 @@ def audio_fala(texto: str) -> bytes:
 def logo_base64() -> str:
     caminho = ASSETS_DIR / "yara_icone.png"
     return base64.b64encode(caminho.read_bytes()).decode() if caminho.exists() else ""
+
+
+# ----------------------------------------------------------------- limites
+@st.cache_resource(show_spinner=False)
+def controle_login() -> ControleLogin:
+    """Um só para o servidor: recarregar a página não zera as tentativas."""
+    return ControleLogin()
+
+
+@st.cache_resource(show_spinner=False)
+def limite_perguntas() -> JanelaDeTempo:
+    return JanelaDeTempo(get_settings().limite_perguntas_hora, janela_s=3600)
+
+
+def ip_cliente() -> str:
+    """Endereço de quem está usando. Vem vazio no localhost (e pode ser falsificado)."""
+    try:
+        ip = st.context.ip_address
+    except Exception:
+        return "local"
+    return ip if isinstance(ip, str) and ip else "local"
+
+
+def pode_perguntar() -> bool:
+    """Conta uma pergunta deste endereço. Se passou do limite da hora, avisa e devolve False.
+    Offline não há limite: a IA roda no aparelho e não gasta cota de ninguém."""
+    if get_settings().offline:
+        return True
+    limite, ip = limite_perguntas(), ip_cliente()
+    espera = limite.espera(ip)
+    if espera:
+        st.warning(
+            f"Muitas perguntas saíram desta rede na última hora. Tente de novo em {tempo_por_extenso(espera)}.",
+            icon="⏳",
+        )
+        return False
+    limite.registrar(ip)
+    return True
 
 
 # ------------------------------------------------------------------ sessão

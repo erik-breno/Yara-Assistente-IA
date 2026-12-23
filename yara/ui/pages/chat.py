@@ -189,6 +189,8 @@ def render() -> None:
         audio_sample_rate=16000,
         disabled=bloqueado,
     )
+    if entrada is None or not ctx.pode_perguntar():  # conta antes de transcrever: a voz também gasta cota
+        return
     pergunta = _obter_pergunta(entrada)
     if pergunta:
         _responder(pergunta[:2000])

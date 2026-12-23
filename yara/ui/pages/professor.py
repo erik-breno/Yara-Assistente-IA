@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import time
 from datetime import datetime
 
 import streamlit as st
 
 from yara.config import MODULOS_VIDEO
+from yara.limites import tempo_por_extenso
 from yara.seguranca import youtube_id
 from yara.services import videos as servico_videos
 from yara.services.auth import AuthError, autenticar, login_configurado
@@ -20,8 +20,6 @@ from yara.ui import contexto as ctx
 from yara.ui.componentes import banner
 from yara.ui.pages.modulo_videos import MODULOS, limpar_cache_videos
 
-MAX_TENTATIVAS = 5
-ESPERA_BLOQUEIO_S = 60
 TAMANHO_MAX_DOC_MB = 15
 
 DISCIPLINAS = [
@@ -45,9 +43,10 @@ def _tela_login() -> None:
         )
         return
 
-    bloqueado_ate = st.session_state.get("login_bloqueado_ate", 0)
-    if time.time() < bloqueado_ate:
-        st.error(f"Muitas tentativas. Aguarde {int(bloqueado_ate - time.time())} segundos e tente de novo.")
+    controle, ip = ctx.controle_login(), ctx.ip_cliente()
+    espera = controle.espera(ip)
+    if espera:
+        st.error(f"Muitas tentativas com senha errada. Aguarde {tempo_por_extenso(espera)} e tente de novo.")
         return
 
     with st.form("form_login"):
@@ -63,14 +62,10 @@ def _tela_login() -> None:
         st.error(str(erro))
         return
     if professor is None:
-        tentativas = st.session_state.get("login_tentativas", 0) + 1
-        st.session_state.login_tentativas = tentativas
-        if tentativas >= MAX_TENTATIVAS:
-            st.session_state.login_bloqueado_ate = time.time() + ESPERA_BLOQUEIO_S
-            st.session_state.login_tentativas = 0
+        controle.falhou(ip)
         st.error("E-mail ou senha incorretos, ou usuário sem permissão de professor.")
         return
-    st.session_state.login_tentativas = 0
+    controle.acertou(ip)
     ctx.entrar(professor)
     st.rerun()
 

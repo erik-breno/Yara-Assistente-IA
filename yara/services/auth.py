@@ -16,7 +16,10 @@ from dataclasses import dataclass
 
 from yara.config import Settings
 
-_N, _R, _P = 2**14, 8, 1
+# Uma das combinações mínimas da OWASP para scrypt: 16 MB de memória, como antes, e
+# 5 vezes mais trabalho por tentativa. Hashes antigos (p=1) continuam funcionando,
+# porque os parâmetros ficam guardados no próprio hash.
+_N, _R, _P = 2**14, 8, 5
 
 
 class AuthError(RuntimeError):
