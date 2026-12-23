@@ -14,6 +14,7 @@ from yara.offline.respostas import (
     carregar_respostas,
     continua_assunto,
     decidir,
+    eh_saude,
     ficha_pronta,
     trechos_dos_videos,
 )
@@ -73,6 +74,45 @@ def test_outros_temas_vao_para_a_ia_com_apoio(pergunta, ficha):
     decisao = decidir(pergunta, FICHAS)
     assert not decisao.texto and not decisao.saude
     assert ficha in decisao.resultados[0].trecho.documento_nome
+
+
+@pytest.mark.parametrize(
+    "pergunta",
+    [
+        "O lenhador cortou a árvore, isso é desmatamento?",
+        "Como fazer a medição de um terreno?",
+        "Por que a gasolina é inflamável e causa queimadas?",
+        "O que é pressão atmosférica?",
+        "Como as plantas respiram? Elas precisam respirar?",
+        "Quanto é a dose de adubo para o açaí?",
+        "O cavalo usa ferradura?",
+        "Qual a cura do peixe salgado?",
+    ],
+)
+def test_palavra_com_outro_sentido_nao_vira_saude(pergunta):
+    assert not eh_saude(pergunta)
+    assert decidir(pergunta, IndiceBusca([])).texto != RESPOSTA_SEM_FONTE
+
+
+@pytest.mark.parametrize(
+    "pergunta",
+    [
+        "cortei o dedo com o terçado",
+        "me cortei pescando",
+        "minha mãe está com pressão alta",
+        "pressão alta, o que fazer?",
+        "meu filho não consegue respirar",
+        "ele está com falta de ar",
+        "quantas doses ela precisa tomar?",
+        "apareceram manchas na pele do bebê",
+        "a ferida ficou inflamada",
+        "o médico mandou voltar amanhã",
+        "chá de planta medicinal faz mal?",
+        "a arraia ferrou meu pé, está ferrado",
+    ],
+)
+def test_saude_de_verdade_continua_sendo_saude(pergunta):
+    assert eh_saude(pergunta)
 
 
 def test_assunto_sem_texto_vai_para_a_ia_sem_apoio():

@@ -23,13 +23,30 @@ COBERTURA_MINIMA = 0.5
 COBERTURA_SAUDE = 0.6
 
 # "*" no fim = começo de palavra. "queimada" fica de fora de propósito (é tema ambiental).
+# Prefixos curtos pegavam outros assuntos: "medic*" pegava "medição", "inflam*" pegava "inflamável",
+# "ferrad*" pegava "ferradura". Por isso essas palavras vão inteiras.
 TERMOS_SAUDE = tuple(
     """saude doenc* doente* adoec* remedi* medicament* comprimid* antibiotic* paracetamol dipirona ibuprofeno aspirina
-    dose doses febre* febril dor dores doendo doi sangr* sangue ferid* feriment* machuc* cortei cortou gravid* gestante* parto
+    febre* febril dor dores doendo doi sangr* sangue ferid* feriment* machuc* gravid* gestante* parto
     vomit* enjoo* diarre* tosse* tossindo tontur* tonto tonta desmai* queimadura* queimei veneno* picad* picou picar
-    mordid* mordeu ferrad* ferrou ferroada* infec* inflam* inchad* inchou inchaco alergi* malaria dengue zika chikungunya
-    leptospirose hepatite verme vermes verminose* hospital medic* enfermeir* vacin* pressao diabet* coceira* manchas afog* engasg*
-    intoxic* envenen* torniquete* garrote* convuls* respirar ansiedade depress* sintoma* curar cura""".split()
+    mordid* mordeu ferrada ferrado ferrou ferroada* infec* inflamacao inflamado inflamada inflamou inchad* inchou inchaco
+    alergi* malaria dengue zika chikungunya leptospirose hepatite verme vermes verminose* hospital medico* medica medicas
+    medicina* medicinal* enfermeir* vacin* diabet* coceira* afog* engasg* intoxic* envenen* torniquete* garrote* convuls*
+    ansiedade depress* sintoma*""".split()
+)
+
+# Juntas, estas palavras são saúde mesmo sem dizer de quem ("pressão alta, o que fazer?").
+GRUPOS_SAUDE = (("pressao", "alta"), ("pressao", "baixa"), ("falta", "ar"), ("nao", "consegue", "respirar"))
+
+# Têm outro sentido fora da saúde ("o lenhador cortou a árvore", "dose de adubo", "pressão atmosférica",
+# "plantas respiram", "cura do peixe"). Só contam se a pergunta também falar de alguém ou do corpo.
+TERMOS_AMBIGUOS = tuple("dose doses corte cortei cortou cortado cortada pressao respirar respira* cura curar manchas".split())
+
+# "eles/elas" ficam de fora: "elas precisam respirar?" costuma ser sobre plantas ou bichos.
+PESSOA_OU_CORPO = tuple(
+    """eu me meu minha meus minhas ele ela voce filho* filha* crianca* bebe* nenem pessoa* mae pai avo vovo irmao irma
+    marido esposa mulher homem paciente corpo cabeca olho* ouvido* nariz boca dente* garganta pescoco peito barriga
+    costas braco* mao maos dedo* perna* joelho* pe pes pele tomar tomo tomei tomou""".split()
 )
 
 RESPOSTA_SEM_FONTE = (
@@ -114,7 +131,11 @@ def resposta_capitais(pergunta: str) -> str:
 
 def eh_saude(pergunta: str) -> bool:
     palavras = set(normalizar(pergunta).split())
-    return any(_casa(t, palavras) for t in TERMOS_SAUDE)
+    if any(_casa(t, palavras) for t in TERMOS_SAUDE):
+        return True
+    if any(all(_casa(t, palavras) for t in grupo) for grupo in GRUPOS_SAUDE):
+        return True
+    return any(_casa(t, palavras) for t in TERMOS_AMBIGUOS) and any(_casa(t, palavras) for t in PESSOA_OU_CORPO)
 
 
 def _relevantes(pergunta: str, indice: IndiceBusca, cobertura: float, k: int = 2) -> tuple[Resultado, ...]:

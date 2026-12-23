@@ -7,6 +7,7 @@ import base64
 import streamlit as st
 import streamlit.components.v1 as components
 
+from yara.config import get_settings
 from yara.seguranca import esc, js_string, youtube_id
 from yara.services.tts import formato_audio
 from yara.storage.models import Video
@@ -58,16 +59,16 @@ def botao_audio(audio: bytes, rotulo_ouvir: str, rotulo_pausar: str = "⏸️ Pa
     )
 
 
-def cartao_video(video: Video, ativo: bool) -> None:
-    vid = youtube_id(video.video_url)
+def html_cartao_video(video: Video, ativo: bool, offline: bool = False) -> str:
+    # Sem internet, a capa do YouTube viraria imagem quebrada: mostra o ícone do módulo.
+    vid = None if offline else youtube_id(video.video_url)
     capa = (
         f'<img src="https://img.youtube.com/vi/{vid}/hqdefault.jpg" alt="">'
         if vid
         else f'<div class="sem-capa">{_ICONE_MODULO.get(video.modulo, "🎬")}</div>'
     )
     meta = esc(video.categoria) + (f" • {esc(video.duracao)}" if video.duracao else "")
-    st.markdown(
-        f"""
+    return f"""
         <div class="yara-card{' ativo' if ativo else ''}">
             {capa}
             <div class="yara-card-corpo">
@@ -75,9 +76,11 @@ def cartao_video(video: Video, ativo: bool) -> None:
                 <div class="yara-card-titulo">{esc(video.titulo)}</div>
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        """
+
+
+def cartao_video(video: Video, ativo: bool) -> None:
+    st.markdown(html_cartao_video(video, ativo, get_settings().offline), unsafe_allow_html=True)
 
 
 def pilulas(topicos: list[str]) -> None:

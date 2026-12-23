@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from yara.config import ASSETS_DIR
+from yara.config import ASSETS_DIR, get_settings
 
 
 @st.cache_resource(show_spinner=False)
@@ -35,9 +35,12 @@ def favicon():
         return "🌿"
 
 
+# Sem internet a fonte não carrega; o CSS já cai nas fontes do sistema.
+FONTE_WEB = "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');"
+
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+__FONTE_WEB__
 
 .stApp { background-color: #0D0F11; color: #E3E5E8; }
 html, body, p, h1, h2, h3, h4, label, input, textarea, button {
@@ -152,5 +155,9 @@ div[data-testid="stChatInput"]:focus-within { border-color: #10B981 !important; 
 """
 
 
+def css_global(offline: bool = False) -> str:
+    return CSS.replace("__FONTE_WEB__", "" if offline else FONTE_WEB)
+
+
 def aplicar_css() -> None:
-    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(css_global(get_settings().offline), unsafe_allow_html=True)

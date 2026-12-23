@@ -6,7 +6,7 @@ import uuid
 
 import streamlit as st
 
-from yara.offline.respostas import AVISO_SEM_APOIO, decidir
+from yara.offline.respostas import AVISO_SEM_APOIO, decidir, resposta_pronta
 from yara.prompts import INSTRUCAO_CONTEXTO_OFFLINE
 from yara.services.llm import LLMError
 from yara.services.rag import fontes_unicas, montar_contexto
@@ -113,6 +113,10 @@ def _responder(pergunta: str) -> None:
                 extras["originais"] = [r.trecho.texto for r in resultados]
             if decisao.fontes:
                 extras["fontes"] = list(decisao.fontes)
+        elif item := resposta_pronta(pergunta):
+            # Emergências e saúde com texto conferido: a IA da nuvem também não reescreve.
+            pronta = item["texto"]
+            extras = {"saude": True, "fontes": [item["fonte"]]}
         else:
             try:
                 resultados = ctx.indice_documentos().buscar(pergunta)

@@ -14,11 +14,28 @@ from yara.services.speech import TranscricaoError
 from yara.ui import contexto as ctx
 
 
+class _TrilhaIncompleta(Exception):
+    def __init__(self, audios: list[str]):
+        super().__init__("faltou a voz de alguma fala")
+        self.audios = audios
+
+
 @st.cache_data(show_spinner=False)
-def _audios_da_trilha(voz: str) -> list[str]:
-    """Gera (uma vez) a voz neural de todas as falas da trilha, em base64."""
+def _audios_completos(voz: str) -> list[str]:
     audios = tts.sintetizar_varios(textos_para_audio(carregar_trilha()), voz, velocidade="-4%")
-    return [base64.b64encode(a).decode() if a else "" for a in audios]
+    em_base64 = [base64.b64encode(a).decode() if a else "" for a in audios]
+    if not all(em_base64):
+        raise _TrilhaIncompleta(em_base64)  # o cache do Streamlit não guarda exceções
+    return em_base64
+
+
+def _audios_da_trilha(voz: str) -> list[str]:
+    """Voz neural de todas as falas da trilha, em base64. Fica no cache só quando vem completa;
+    se faltar alguma, usa o que veio (a escolinha cobre a falta com a voz do navegador) e tenta de novo depois."""
+    try:
+        return _audios_completos(voz)
+    except _TrilhaIncompleta as falta:
+        return falta.audios
 
 
 def _dados_para_js() -> str:

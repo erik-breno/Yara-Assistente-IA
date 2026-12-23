@@ -30,6 +30,7 @@ No Windows, dê dois cliques em `offline/iniciar.bat`.
 Nos testes (`benchmark/`), os modelos pequenos inventaram orientações perigosas de saúde. Por isso:
 
 1. **Saúde com resposta pronta:** a Yara mostra o texto de `data/seed/respostas_saude.json`, sem IA.
+   Esta regra vale também na versão online: nem a IA da nuvem reescreve uma emergência.
 2. **Saúde sem resposta pronta:** mostra o trecho da cartilha ou manda procurar o posto. A IA não escreve.
 3. **Fichas aprovadas:** quando a pergunta bate com uma ficha de `data/seed/fichas.json`, a Yara lê o texto dela, sem IA.
 4. **Outros assuntos:** a IA responde, usando as fichas, as cartilhas e os vídeos como apoio. O texto

@@ -278,7 +278,7 @@ def _aba_videos() -> None:
         for video in grupo:
             icone_link = "🔗" if youtube_id(video.video_url) else "🚫 sem link"
             with st.expander(f"{video.titulo} · {video.categoria} · {icone_link}"):
-                if youtube_id(video.video_url):
+                if youtube_id(video.video_url) and not ctx.settings().offline:  # o player do YouTube precisa de internet
                     st.video(video.video_url)
                 _formulario_video(video, video.id)
                 confirmar = st.checkbox("Confirmo que quero remover este vídeo", key=f"conf_rm_{video.id}")

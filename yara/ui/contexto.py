@@ -64,10 +64,25 @@ def invalidar_indice() -> None:
     indice_documentos.clear()
 
 
+class _VozFalhou(Exception):
+    """Sai do cache sem ser guardada: assim a próxima tentativa gera a voz de novo."""
+
+
 @st.cache_data(show_spinner=False, max_entries=300)
+def _audio_fala_guardado(texto: str) -> bytes:
+    audio = tts.sintetizar(texto, get_settings().tts_voice)
+    if not audio:
+        raise _VozFalhou  # o cache do Streamlit não guarda exceções
+    return audio
+
+
 def audio_fala(texto: str) -> bytes:
-    """Voz neural da Yara para um texto (com cache para não gerar de novo)."""
-    return tts.sintetizar(texto, get_settings().tts_voice)
+    """Voz neural da Yara para um texto. Só os acertos ficam no cache: uma queda da
+    internet não deixa a frase muda até o servidor reiniciar."""
+    try:
+        return _audio_fala_guardado(texto)
+    except _VozFalhou:
+        return b""
 
 
 @st.cache_data(show_spinner=False)

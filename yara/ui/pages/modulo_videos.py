@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import streamlit as st
 
-from yara.offline.respostas import decidir
+from yara.offline.respostas import decidir, resposta_pronta
 from yara.seguranca import esc, youtube_id
 from yara.services.llm import LLMError
 from yara.services.speech import TranscricaoError
@@ -41,6 +41,11 @@ def limpar_cache_videos() -> None:
 
 
 def _responder_duvida(video: Video, pergunta: str) -> None:
+    item = resposta_pronta(pergunta)
+    if item:  # emergência ou saúde com texto conferido: nem a IA da nuvem reescreve
+        resposta = f"{item['texto']}\n\n📚 Fonte: {item['fonte']}"
+        st.session_state[f"duvida_{video.id}"] = {"pergunta": pergunta, "resposta": resposta, "audio": None}
+        return
     modo = "geral"
     if ctx.settings().offline:
         modo = "offline"
