@@ -22,7 +22,7 @@ Em muitas comunidades ribeirinhas o acesso a professores, materiais e internet Ã
 
 ## ðŸš€ Rodando no seu computador
 
-Requisitos: **Python 3.11+**.
+Requisitos: **Python 3.12+**.
 
 ```bash
 git clone https://github.com/erik-breno/Yara-Assistente-IA.git
