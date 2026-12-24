@@ -38,6 +38,8 @@ def _videos_publicados(modulo: str) -> list[Video]:
 
 def limpar_cache_videos() -> None:
     _videos_publicados.clear()
+    if ctx.settings().offline:  # no offline, as fichas dos vídeos também entram no índice de busca
+        ctx.invalidar_indice()
 
 
 def _responder_duvida(video: Video, pergunta: str) -> None:

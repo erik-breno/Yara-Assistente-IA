@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from yara.services.llm import LIMITE_HISTORICO, LLMError, LLMService, extrair_json
+from yara.services.llm import LIMITE_HISTORICO, MODELO_RESERVA, LLMError, LLMService, extrair_json
 
 
 def _resposta(texto):
@@ -70,3 +70,45 @@ def test_extrair_json():
     assert extrair_json('Claro! {"a": 1} Espero ter ajudado') == {"a": 1}
     with pytest.raises(ValueError):
         extrair_json("sem json")
+
+
+class RateLimitError(Exception):
+    pass
+
+
+class ClienteComCota(ClienteFalso):
+    """A cota do modelo principal acabou; os modelos em ``esgotados`` também recusam."""
+
+    def __init__(self, esgotados, **kwargs):
+        super().__init__(**kwargs)
+        self.esgotados = esgotados
+
+    def _criar(self, **kwargs):
+        if kwargs["model"] in self.esgotados:
+            self.chamadas.append(kwargs)
+            raise RateLimitError("Error code: 429 - rate limit reached")
+        return super()._criar(**kwargs)
+
+
+def test_cota_esgotada_usa_o_modelo_reserva():
+    cliente = ClienteComCota({"llama-3.3-70b-versatile"}, resposta=_resposta("Oi!"), pedacos=[_pedaco("Oi"), _pedaco("!")])
+    llm = LLMService("", modelo_preferido="llama-3.3-70b-versatile", client=cliente)
+    assert llm.gerar([{"role": "user", "content": "x"}]) == "Oi!"
+    assert "".join(llm.gerar_stream([{"role": "user", "content": "x"}])) == "Oi!"
+    assert [c["model"] for c in cliente.chamadas] == ["llama-3.3-70b-versatile", MODELO_RESERVA] * 2
+
+
+def test_reserva_tambem_esgotada_avisa():
+    cliente = ClienteComCota({"llama-3.3-70b-versatile", MODELO_RESERVA})
+    llm = LLMService("", modelo_preferido="llama-3.3-70b-versatile", client=cliente)
+    with pytest.raises(LLMError, match="Espere"):
+        llm.gerar([{"role": "user", "content": "x"}])
+    assert len(cliente.chamadas) == 2  # tentou uma vez cada, sem ficar em laço
+
+
+def test_outros_erros_nao_trocam_de_modelo():
+    cliente = ClienteFalso(erro=ConnectionError("sem rede"))
+    llm = LLMService("", modelo_preferido="llama-3.3-70b-versatile", client=cliente)
+    with pytest.raises(LLMError):
+        llm.gerar([{"role": "user", "content": "x"}])
+    assert len(cliente.chamadas) == 1

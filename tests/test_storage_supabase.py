@@ -39,11 +39,22 @@ class Consulta:
         self.acao = "delete"
         return self
 
+    def update(self, dados):
+        self.acao, self.dados = "update", dados
+        return self
+
     def _casa(self, linha):
         return all(linha.get(c) == v for c, v in self.filtros)
 
     def execute(self):
         linhas = self.banco.setdefault(self.tabela, [])
+        if self.acao == "insert" and self.tabela in self.banco.get("_falhar_insert", ()):
+            raise ConnectionError("a rede caiu no meio do envio")
+        if self.acao == "update":
+            for linha in linhas:
+                if self._casa(linha):
+                    linha.update(self.dados)
+            return type("R", (), {"data": []})
         if self.acao in ("insert", "upsert"):
             novos = self.dados if isinstance(self.dados, list) else [self.dados]
             if self.acao == "upsert":
@@ -140,3 +151,25 @@ def test_remover_documento():
     doc = repo.salvar_documento(Documento(nome="a.txt"), b"x", [Trecho("", "", 0, "texto")])
     repo.remover_documento(doc.id)
     assert repo.listar_documentos() == [] and repo.listar_trechos() == [] and cliente.arquivos == {}
+
+
+def test_falha_no_envio_mantem_o_documento_anterior():
+    import pytest
+
+    repo, cliente = _repo()
+    antigo = repo.salvar_documento(Documento(nome="cartilha.pdf"), b"v1", [Trecho("", "", 0, "texto antigo")])
+    cliente.banco["_falhar_insert"] = {"documento_trechos"}
+    with pytest.raises(ConnectionError):
+        repo.salvar_documento(Documento(nome="cartilha.pdf"), b"v2", [Trecho("", "", 0, "texto novo")])
+    assert [(d.id, d.nome) for d in repo.listar_documentos()] == [(antigo.id, "cartilha.pdf")]
+    assert [t.texto for t in repo.listar_trechos()] == ["texto antigo"]
+    assert cliente.arquivos == {antigo.caminho: b"v1"}  # o arquivo novo foi retirado
+
+
+def test_substituir_nao_deixa_nome_provisorio():
+    repo, _ = _repo()
+    repo.salvar_documento(Documento(nome="a.txt"), b"1", [Trecho("", "", 0, "um")])
+    novo = repo.salvar_documento(Documento(nome="a.txt"), b"2", [Trecho("", "", 0, "dois")])
+    assert novo.nome == "a.txt"
+    assert [d.nome for d in repo.listar_documentos()] == ["a.txt"]
+    assert [t.documento_nome for t in repo.listar_trechos()] == ["a.txt"]

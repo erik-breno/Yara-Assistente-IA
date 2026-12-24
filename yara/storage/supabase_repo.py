@@ -61,30 +61,44 @@ class RepositorioSupabase:
         return [Documento.de_dict(linha) for linha in linhas]
 
     def salvar_documento(self, documento: Documento, conteudo: bytes, trechos: list[Trecho]) -> Documento:
-        documento.nome = nome_arquivo_limpo(documento.nome)
-        existentes = self.db.table("documentos").select("id").eq("nome", documento.nome).execute().data or []
-        for antigo in existentes:
-            self.remover_documento(antigo["id"])
+        """Grava o novo por inteiro antes de apagar o antigo: se o envio falhar, o anterior continua.
 
-        extensao = Path(documento.nome).suffix.lower() or ".bin"
+        A API do Supabase não tem transação e o nome é único no banco; por isso o novo
+        entra com um nome provisório e só recebe o nome certo depois que o antigo sai.
+        """
+        nome = nome_arquivo_limpo(documento.nome)
+        extensao = Path(nome).suffix.lower() or ".bin"
         documento.caminho = f"{documento.id}{extensao}"  # chave ASCII, aceita pelo Storage
         documento.tamanho_bytes = len(conteudo)
         documento.total_trechos = len(trechos)
-        self.db.storage.from_(self.bucket).upload(
-            documento.caminho,
-            conteudo,
-            {"content-type": _tipo_mime(extensao), "upsert": "true"},
-        )
-        self.db.table("documentos").insert(documento.para_dict()).execute()
+        armazenamento = self.db.storage.from_(self.bucket)
+        armazenamento.upload(documento.caminho, conteudo, {"content-type": _tipo_mime(extensao), "upsert": "true"})
 
+        documento.nome = f"{nome}.enviando-{documento.id}"
         linhas = []
         for trecho in trechos:
             linha = trecho.para_dict()
             linha.pop("documento_nome", None)
             linha["documento_id"] = documento.id
             linhas.append(linha)
-        for inicio in range(0, len(linhas), TAMANHO_LOTE):
-            self.db.table("documento_trechos").insert(linhas[inicio : inicio + TAMANHO_LOTE]).execute()
+        try:
+            self.db.table("documentos").insert(documento.para_dict()).execute()
+            for inicio in range(0, len(linhas), TAMANHO_LOTE):
+                self.db.table("documento_trechos").insert(linhas[inicio : inicio + TAMANHO_LOTE]).execute()
+        except Exception:
+            # desfaz o que entrou; os trechos saem em cascata
+            try:
+                self.db.table("documentos").delete().eq("id", documento.id).execute()
+                armazenamento.remove([documento.caminho])
+            except Exception:
+                pass
+            raise
+
+        antigos = self.db.table("documentos").select("id").eq("nome", nome).execute().data or []
+        for antigo in antigos:
+            self.remover_documento(antigo["id"])
+        self.db.table("documentos").update({"nome": nome}).eq("id", documento.id).execute()
+        documento.nome = nome
         return documento
 
     def remover_documento(self, documento_id: str) -> None:

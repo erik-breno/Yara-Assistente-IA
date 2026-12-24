@@ -53,3 +53,50 @@ def test_catalogo_inicial_tem_videos_em_todos_os_modulos():
 def test_arquivos_seed_sao_json_valido():
     for nome in ("catalogo.json", "trilha_alfabetizacao.json"):
         assert json.loads((SEED_DIR / nome).read_text(encoding="utf-8"))
+
+
+def test_busca_no_youtube_tem_tempo_limite(monkeypatch):
+    import yt_dlp
+
+    from yara.services.videos import TEMPO_LIMITE_S, buscar_youtube
+
+    usadas = {}
+
+    class YoutubeFalso:
+        def __init__(self, opcoes):
+            usadas.update(opcoes)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *erro):
+            return False
+
+        def extract_info(self, consulta, download):
+            return {"entries": [{"id": "abcdefghijk", "title": "Boto", "duration": 125, "channel": "Canal"}]}
+
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", YoutubeFalso)
+    assert buscar_youtube("boto")[0]["duracao"] == "2 min"
+    assert usadas["socket_timeout"] == TEMPO_LIMITE_S
+
+
+def test_offline_video_publicado_entra_na_busca_na_hora(monkeypatch):
+    from yara.config import get_settings
+    from yara.storage.models import STATUS_PUBLICADO, Video
+    from yara.ui import contexto as ctx
+    from yara.ui.pages.modulo_videos import limpar_cache_videos
+
+    monkeypatch.setenv("YARA_MODO", "offline")
+    get_settings.cache_clear()
+    ctx.repositorio.clear()
+    ctx.invalidar_indice()
+    try:
+        antes = len(ctx.indice_documentos())
+        ctx.repositorio().salvar_video(Video(modulo="cultura", titulo="Lenda da Vitória-régia", status=STATUS_PUBLICADO))
+        limpar_cache_videos()  # é o que a curadoria chama ao salvar
+        indice = ctx.indice_documentos()
+        assert len(indice) == antes + 1
+        assert any("Vitória-régia" in t.documento_nome for t in indice.trechos)
+    finally:
+        ctx.repositorio.clear()
+        ctx.invalidar_indice()

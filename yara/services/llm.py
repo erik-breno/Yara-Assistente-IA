@@ -10,6 +10,9 @@ from typing import Any, Iterator
 from yara.prompts import PROMPT_CHAT_GERAL, PROMPT_FICHA_VIDEO, PROMPT_OFFLINE, PROMPT_PROFESSOR
 
 MODELO_PADRAO = "llama-3.3-70b-versatile"
+# Quando a cota do modelo principal acaba (erro 429, comum com uma turma inteira usando),
+# a Groq ainda atende este modelo menor, que tem cota separada.
+MODELO_RESERVA = "llama-3.1-8b-instant"
 
 MODELOS_PREFERIDOS = (
     "llama-3.3-70b-versatile",
@@ -103,17 +106,26 @@ class LLMService:
                 "ou nos Secrets da hospedagem."
             )
         config = MODOS.get(modo, MODOS["geral"])
-        try:
+
+        def criar(modelo: str):
             return self._client.chat.completions.create(
-                model=self.modelo,
+                model=modelo,
                 messages=self._montar_mensagens(historico, modo, contexto_extra),
                 temperature=config.temperatura,
                 max_tokens=config.max_tokens,
                 stream=stream,
             )
+
+        try:
+            return criar(self.modelo)
         except LLMError:
             raise  # já vem com a mensagem pronta
         except Exception as exc:  # noqa: BLE001 — qualquer falha da API vira LLMError
+            if not (_eh_limite(exc) and self.modelo != MODELO_RESERVA):
+                raise LLMError(_mensagem_amigavel(exc)) from exc
+        try:
+            return criar(MODELO_RESERVA)
+        except Exception as exc:  # noqa: BLE001
             raise LLMError(_mensagem_amigavel(exc)) from exc
 
     def gerar(self, historico: list[dict], modo: str = "geral", contexto_extra: str = "") -> str:
@@ -164,10 +176,14 @@ def extrair_json(texto: str) -> dict:
     return dados
 
 
+def _eh_limite(exc: Exception) -> bool:
+    return "rate" in type(exc).__name__.lower() or "429" in str(exc)
+
+
 def _mensagem_amigavel(exc: Exception) -> str:
     nome = type(exc).__name__
     texto = str(exc).lower()
-    if "rate" in nome.lower() or "429" in texto:
+    if _eh_limite(exc):
         return "Muita gente está usando a Yara agora. Espere alguns segundos e tente de novo."
     if "authentication" in nome.lower() or "401" in texto or "invalid api key" in texto:
         return "A chave da Groq é inválida. Confira GROQ_API_KEY nas configurações."

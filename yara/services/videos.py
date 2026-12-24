@@ -9,6 +9,8 @@ from __future__ import annotations
 from yara.services.llm import LLMError, LLMService
 from yara.storage.models import STATUS_PENDENTE, Video
 
+TEMPO_LIMITE_S = 15
+
 CONSULTAS_SUGERIDAS = {
     "saude": [
         ("Água e Higiene", "animação educativa tratamento da água hipoclorito"),
@@ -32,7 +34,9 @@ def buscar_youtube(termo: str, limite: int = 3) -> list[dict]:
     """Pesquisa no YouTube sem chave de API (yt-dlp). Devolve lista vazia em caso de falha."""
     import yt_dlp
 
-    opcoes = {"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True}
+    # Sem tempo limite, um YouTube lento deixava a tela do professor travada.
+    opcoes = {"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True,
+              "socket_timeout": TEMPO_LIMITE_S, "retries": 1}
     resultados = []
     try:
         with yt_dlp.YoutubeDL(opcoes) as ydl:
