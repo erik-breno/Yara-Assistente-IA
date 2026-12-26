@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from yara.config import get_settings
 from yara.seguranca import esc, js_string, youtube_id
@@ -15,10 +14,13 @@ from yara.storage.models import Video
 _ICONE_MODULO = {"saude": "🩺", "ambiental": "🌱", "cultura": "🛶"}
 
 
-def botao_copiar(texto: str) -> None:
-    """Botão 'Copiar' (roda dentro de um iframe, pois precisa da área de transferência)."""
-    components.html(
-        f"""
+# O iframe agora rola quando o conteúdo passa da altura: sem a margem padrão
+# da página (8 px), os botões cabem certinho e não aparece barra de rolagem.
+_SEM_MARGEM = "<style>html, body { margin: 0; overflow: hidden; }</style>"
+
+
+def html_botao_copiar(texto: str) -> str:
+    return f"""{_SEM_MARGEM}
         <button id="b" style="background:transparent;border:none;color:#8E9297;cursor:pointer;
             font:12.5px Inter,sans-serif;padding:6px 8px;border-radius:8px;">📋 Copiar</button>
         <script>
@@ -30,18 +32,17 @@ def botao_copiar(texto: str) -> None:
             setTimeout(() => b.innerText = '📋 Copiar', 1800);
           }};
         </script>
-        """,
-        height=34,
-    )
+        """
 
 
-def botao_audio(audio: bytes, rotulo_ouvir: str, rotulo_pausar: str = "⏸️ Pausar") -> None:
-    """Botão redondo que toca/pausa um áudio já gerado."""
-    if not audio:
-        return
+def botao_copiar(texto: str) -> None:
+    """Botão 'Copiar' (roda dentro de um iframe, pois precisa da área de transferência)."""
+    st.iframe(html_botao_copiar(texto), height=34)
+
+
+def html_botao_audio(audio: bytes, rotulo_ouvir: str, rotulo_pausar: str = "⏸️ Pausar") -> str:
     dados = base64.b64encode(audio).decode()
-    components.html(
-        f"""
+    return f"""{_SEM_MARGEM}
         <div style="display:flex;justify-content:center;">
         <audio id="a" src="data:{formato_audio(audio)};base64,{dados}" preload="auto"></audio>
         <button id="b" style="background:#16181B;color:#6EE7B7;border:1px solid #23262A;border-radius:999px;
@@ -54,9 +55,13 @@ def botao_audio(audio: bytes, rotulo_ouvir: str, rotulo_pausar: str = "⏸️ Pa
           a.onplay = () => b.innerText = pausar;
           a.onpause = a.onended = () => b.innerText = ouvir;
         </script>
-        """,
-        height=44,
-    )
+        """
+
+
+def botao_audio(audio: bytes, rotulo_ouvir: str, rotulo_pausar: str = "⏸️ Pausar") -> None:
+    """Botão redondo que toca/pausa um áudio já gerado."""
+    if audio:
+        st.iframe(html_botao_audio(audio, rotulo_ouvir, rotulo_pausar), height=44)
 
 
 def html_cartao_video(video: Video, ativo: bool, offline: bool = False) -> str:

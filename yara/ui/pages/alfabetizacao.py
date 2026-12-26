@@ -6,7 +6,6 @@ import base64
 import json
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from yara.alfabetizacao import FALA_FINAL, acertou, carregar_trilha, textos_para_audio
 from yara.services import tts
@@ -312,4 +311,6 @@ def render() -> None:
         return
     with st.spinner("Preparando a voz da professora Yara..."):
         dados = _dados_para_js()
-    components.html(HTML_ESCOLINHA.replace("__DADOS__", dados), height=540)
+    # A altura acompanha o conteúdo: no celular os botões quebram em duas linhas e a aula
+    # passa de 540 px (antes, o botão do microfone ficava cortado).
+    st.iframe(HTML_ESCOLINHA.replace("__DADOS__", dados), height="content")
