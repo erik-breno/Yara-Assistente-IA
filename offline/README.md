@@ -14,7 +14,15 @@ nuvem (Groq, Supabase, Gemini) são ignoradas.
 ## Instalar (uma vez, com internet)
 
 1. Instale o [Ollama](https://ollama.com) e rode `ollama pull qwen2.5:1.5b`.
-2. Rode `pip install -r requirements-offline.txt`.
+2. Com o Python 3.12 ou mais novo, crie o ambiente da Yara e instale as dependências, na pasta do projeto:
+
+   ```bat
+   python -m venv %USERPROFILE%\.venvs\yara
+   %USERPROFILE%\.venvs\yara\Scripts\python -m pip install -r requirements-offline.txt
+   ```
+
+   O `iniciar.bat` procura o Python nessa pasta (se não achar, usa o `python` do sistema). Ela fica fora do
+   projeto de propósito: assim o OneDrive não tenta sincronizar milhares de arquivos do ambiente.
 3. Na pasta `.yara/modelos`, dentro da sua pasta de usuário, coloque:
    - `faster-whisper-base/`, de <https://huggingface.co/Systran/faster-whisper-base>
    - `vosk-model-small-pt-0.3/`, de <https://alphacephei.com/vosk/models>
@@ -23,7 +31,7 @@ nuvem (Groq, Supabase, Gemini) são ignoradas.
 
 ## Abrir
 
-No Windows, dê dois cliques em `offline/iniciar.bat`.
+No Windows, dê dois cliques em `offline/iniciar.bat`. Se o Ollama estiver desligado, ele é ligado antes.
 
 ## Como a Yara responde sem internet
 

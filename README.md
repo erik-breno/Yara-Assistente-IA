@@ -52,7 +52,8 @@ Edite o `.env` e preencha pelo menos a `GROQ_API_KEY`. Ela é gratuita e você c
 streamlit run app.py
 ```
 
-Sem Supabase, o app roda no **modo local**: os dados ficam na pasta `data/local/`.
+Sem Supabase, o app roda no **modo local**: os dados ficam num banco SQLite na pasta `data/local/`.
+Um `banco.json` de versões antigas é migrado sozinho na primeira abertura.
 Para entrar na Área do Professor nesse modo, gere uma senha:
 
 ```bash
@@ -160,13 +161,17 @@ yara/
   prompts.py               # instruções de comportamento da Yara
   alfabetizacao.py         # regras da trilha de alfabetização
   seguranca.py             # proteção contra HTML/JS malicioso, links do YouTube
+  limites.py               # limites de login e de perguntas, para o servidor todo
   services/                # IA (Groq), voz, RAG, embeddings, login, vídeos, Word
-  storage/                 # banco: Supabase ou arquivos locais (mesma interface)
+  storage/                 # banco: Supabase ou SQLite local (mesma interface)
+  offline/                 # motores locais e regras de resposta sem internet
   ui/                      # tema, componentes e páginas do Streamlit
-data/seed/                 # catálogo inicial e trilha de alfabetização (editáveis)
+data/seed/                 # catálogo, trilha, fichas e respostas de saúde (editáveis)
+offline/                   # instalação offline, benchmark e fichas para revisão
 supabase/schema.sql        # tabelas do banco
 scripts/                   # utilitários de configuração
 tests/                     # testes automatizados
+constraints.txt            # versões exatas das dependências (usado pelo requirements.txt)
 ```
 
 Para mudar a trilha de alfabetização, edite `data/seed/trilha_alfabetizacao.json`.
@@ -175,7 +180,9 @@ Para mudar a trilha de alfabetização, edite `data/seed/trilha_alfabetizacao.js
 
 ## 🗺️ Roadmap
 
-- [ ] Modo 100% offline com modelo local (Ollama) para comunidades sem internet
+- [x] Modo 100% offline com modelo local (Ollama) para comunidades sem internet ([offline/README.md](offline/README.md))
+- [ ] Revisão dos textos de saúde por um profissional, antes do uso nas comunidades
+- [ ] Aviso de privacidade e consentimento dos responsáveis (LGPD), pois a voz das crianças é processada
 
 ## 📣 Publicações e apresentações
 
